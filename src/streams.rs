@@ -262,6 +262,16 @@ pub struct DiagnosticFields<'a> {
     /// What the operator should change.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub remedy: Option<&'a str>,
+    /// The class of the document or record the diagnostic is about, where its
+    /// text declares one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub archetype: Option<&'a str>,
+    /// The name of the declared rule or field that failed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub declaration: Option<&'a str>,
+    /// The id of the table row or list entry the diagnostic is about.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub row_id: Option<&'a str>,
 }
 
 /// One diagnostic, before anything has been decided about where it goes.
@@ -299,6 +309,9 @@ impl<'a> Record<'a> {
                 subject: None,
                 change_target: None,
                 remedy: None,
+                archetype: None,
+                declaration: None,
+                row_id: None,
             },
         }
     }
@@ -649,6 +662,26 @@ mod tests {
                 .unwrap()
                 .contains("code\":")
         );
+    }
+
+    /// Trace: FR-004-AC-7
+    #[test]
+    fn json_diagnostic_names_the_archetype_declaration_and_row_it_is_about() {
+        let record = Record::error("Invalid", "a row is short").with_fields(DiagnosticFields {
+            line: Some(9),
+            archetype: Some("Plan"),
+            declaration: Some("tasks"),
+            row_id: Some("A-2"),
+            ..DiagnosticFields::default()
+        });
+        assert_eq!(
+            record.render_json().unwrap(),
+            r#"{"kind":"Invalid","message":"a row is short","severity":"error","line":9,"archetype":"Plan","declaration":"tasks","row_id":"A-2"}"#
+        );
+        let bare = Record::error("Invalid", "no row").render_json().unwrap();
+        for field in ["archetype", "declaration", "row_id"] {
+            assert!(!bare.contains(field), "{field}: {bare}");
+        }
     }
 
     /// Trace: FR-004-AC-4
