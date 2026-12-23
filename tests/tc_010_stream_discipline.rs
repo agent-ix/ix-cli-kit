@@ -16,6 +16,8 @@
 )]
 
 use std::process::Command;
+#[cfg(target_os = "linux")]
+use std::process::Stdio;
 
 use ix_cli_kit::Outcome;
 
@@ -94,20 +96,58 @@ fn tc_013_bad_argv_exits_invalid() {
     assert!(output.stdout.is_empty(), "a diagnostic reached stdout");
 }
 
-/// Run the fixture's `report` with one stream on a device that is always full.
+/// What the fixture's `report` left behind: its output, and the kind of the
+/// first failed write as the fixture read it from `output_failure`.
 #[cfg(target_os = "linux")]
-fn report_with_full(stream: fn(&mut Command, std::process::Stdio)) -> std::process::Output {
-    let full = std::fs::OpenOptions::new()
+struct Report {
+    status: Option<i32>,
+    stdout: String,
+    stderr: String,
+    failure: String,
+}
+
+/// Run the fixture's `report` with the given streams; `name` keeps the files of
+/// two tests apart.
+#[cfg(target_os = "linux")]
+fn report(name: &str, stdout: Stdio, stderr: Stdio) -> Report {
+    let failure = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let output = Command::new(FIXTURE)
+        .arg("report")
+        .arg(&failure)
+        .stdout(stdout)
+        .stderr(stderr)
+        .spawn()
+        .unwrap()
+        .wait_with_output()
+        .unwrap();
+    Report {
+        status: output.status.code(),
+        stdout: String::from_utf8(output.stdout).unwrap(),
+        stderr: String::from_utf8(output.stderr).unwrap(),
+        failure: std::fs::read_to_string(failure).unwrap(),
+    }
+}
+
+/// A device that is always full.
+#[cfg(target_os = "linux")]
+fn full() -> Stdio {
+    let device = std::fs::OpenOptions::new()
         .write(true)
         .open("/dev/full")
         .unwrap();
-    let mut command = Command::new(FIXTURE);
-    command
-        .arg("report")
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped());
-    stream(&mut command, full.into());
-    command.spawn().unwrap().wait_with_output().unwrap()
+    device.into()
+}
+
+/// A stream whose reader is gone, as in `tool | head`.
+#[cfg(target_os = "linux")]
+fn closed() -> Stdio {
+    let (writer, _) = std::os::unix::net::UnixStream::pair().unwrap();
+    std::os::fd::OwnedFd::from(writer).into()
+}
+
+#[cfg(target_os = "linux")]
+fn internal() -> Option<i32> {
+    Some(i32::from(Outcome::Internal.code()))
 }
 
 /// Trace: FR-003-AC-5
@@ -115,17 +155,16 @@ fn report_with_full(stream: fn(&mut Command, std::process::Stdio)) -> std::proce
 /// not a panic, and the diagnostic still reaches stderr.
 #[cfg(target_os = "linux")]
 #[test]
-fn tc_014_a_full_stdout_is_reported_and_does_not_panic() {
-    let output = report_with_full(|command, full| {
-        command.stdout(full);
-    });
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert_eq!(
-        output.status.code(),
-        Some(i32::from(Outcome::Internal.code())),
-        "{stderr}"
-    );
-    assert_eq!(stderr, "warning: one finding was reported\n");
+fn tc_014_a_lost_stdout_is_reported_and_does_not_panic() {
+    for (name, stdout, kind) in [
+        ("tc_014_full", full(), "Some(StorageFull)"),
+        ("tc_014_closed", closed(), "Some(BrokenPipe)"),
+    ] {
+        let report = report(name, stdout, Stdio::piped());
+        assert_eq!(report.status, internal(), "{name}: {}", report.stderr);
+        assert_eq!(report.stderr, "warning: one finding was reported\n");
+        assert_eq!(report.failure, kind);
+    }
 }
 
 /// Trace: FR-003-AC-6
@@ -133,16 +172,33 @@ fn tc_014_a_full_stdout_is_reported_and_does_not_panic() {
 /// payload is complete.
 #[cfg(target_os = "linux")]
 #[test]
-fn tc_015_a_full_stderr_is_reported_and_does_not_panic() {
-    let output = report_with_full(|command, full| {
-        command.stderr(full);
-    });
-    assert_eq!(
-        output.status.code(),
-        Some(i32::from(Outcome::Internal.code()))
-    );
-    assert_eq!(
-        String::from_utf8(output.stdout).unwrap(),
-        "{\"alpha\":{\"a\":1,\"b\":2},\"zeta\":1}\n"
-    );
+fn tc_015_a_lost_stderr_is_reported_and_does_not_panic() {
+    for (name, stderr, kind) in [
+        ("tc_015_full", full(), "Some(StorageFull)"),
+        ("tc_015_closed", closed(), "Some(BrokenPipe)"),
+    ] {
+        let report = report(name, Stdio::piped(), stderr);
+        assert_eq!(report.status, internal(), "{name}");
+        assert_eq!(report.stdout, "{\"alpha\":{\"a\":1,\"b\":2},\"zeta\":1}\n");
+        assert_eq!(report.failure, kind);
+    }
+}
+
+/// Trace: FR-003-AC-7
+/// Trace: FR-003-AC-8
+/// `tc_016`: the fixture writes its result before its diagnostic, so the kind is
+/// that of stdout when both are lost, and there is none when neither is.
+#[cfg(target_os = "linux")]
+#[test]
+fn tc_016_the_first_failure_is_the_one_kept() {
+    for (name, stdout, stderr, kind) in [
+        ("tc_016_full", full(), closed(), "Some(StorageFull)"),
+        ("tc_016_closed", closed(), full(), "Some(BrokenPipe)"),
+    ] {
+        let report = report(name, stdout, stderr);
+        assert_eq!(report.status, internal(), "{name}");
+        assert_eq!(report.failure, kind);
+    }
+    let written = report("tc_016_none", Stdio::piped(), Stdio::piped());
+    assert_eq!(written.failure, "None");
 }

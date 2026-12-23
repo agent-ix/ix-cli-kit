@@ -18,7 +18,14 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn main() -> std::process::ExitCode {
     let outcome = run();
-    if streams::output_failure().is_some() {
+    let failure = streams::output_failure();
+    // Both streams may be lost, so a test reads the kind from a file it names.
+    if let Some(path) = std::env::args_os().nth(2)
+        && std::fs::write(path, format!("{failure:?}")).is_err()
+    {
+        return Outcome::Internal.into();
+    }
+    if failure.is_some() {
         return Outcome::Internal.into();
     }
     outcome.into()
@@ -35,7 +42,7 @@ fn run() -> Outcome {
         }
         Some("--help") => {
             streams::emit_result(&format!(
-                "ix-cli-kit-fixture {VERSION}\n\nUsage: ix-cli-kit-fixture <--version|--help|report>"
+                "ix-cli-kit-fixture {VERSION}\n\nUsage: ix-cli-kit-fixture <--version|--help|report [FAILURE_FILE]>"
             ));
             Outcome::Ok
         }
