@@ -33,6 +33,7 @@
 //! choice would foreclose one of those, take the other branch and say so.
 
 use std::io::{IsTerminal, Write};
+use std::sync::OnceLock;
 
 use serde::Serialize;
 
@@ -239,6 +240,10 @@ impl Severity {
 /// a recurring defect in this ecosystem's tooling.
 #[derive(Debug, Default, Clone, Copy, Serialize)]
 pub struct DiagnosticFields<'a> {
+    /// The stable name of the condition this record reports, from the consumer's
+    /// own set. `Record::kind` is the class of record; one kind has many codes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<&'a str>,
     /// A stable machine reason code, distinct from the prose message.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<&'a str>,
@@ -287,6 +292,7 @@ impl<'a> Record<'a> {
             message,
             severity: Severity::Error,
             fields: DiagnosticFields {
+                code: None,
                 reason: None,
                 path: None,
                 line: None,
@@ -369,9 +375,31 @@ impl<'a> Record<'a> {
 
     /// Render and write to this process's stderr — the convenience over
     /// [`Record::write`], for a tool that is not placing its own output.
+    ///
+    /// Never panics. A write that fails is kept for [`output_failure`].
     pub fn emit(&self, out: Diagnostics) {
-        eprintln!("{}", self.render(out));
+        note_failure(self.write(out, &mut std::io::stderr().lock()));
     }
+}
+
+/// The first write to stdout or stderr that this module could not complete.
+static OUTPUT_FAILURE: OnceLock<std::io::ErrorKind> = OnceLock::new();
+
+fn note_failure(written: std::io::Result<()>) {
+    if let Err(error) = written {
+        OUTPUT_FAILURE.get_or_init(|| error.kind());
+    }
+}
+
+/// The kind of the first write that [`emit_result`], [`Record::emit`] or a
+/// helper over it could not complete in this process, or `None`.
+///
+/// Those functions return nothing, so a binary asks here before it exits and
+/// reports [`crate::Outcome::Internal`] when output was lost. The functions that
+/// return an `io::Result` report only through it and are not counted here.
+#[must_use]
+pub fn output_failure() -> Option<std::io::ErrorKind> {
+    OUTPUT_FAILURE.get().copied()
 }
 
 fn escaped(text: &str) -> String {
@@ -414,8 +442,10 @@ pub fn write_result<W: Write>(sink: &mut W, msg: &str) -> std::io::Result<()> {
 ///
 /// Never colorized even when color is on: a number is not a severity, and the
 /// whole defect was a census that looked like a failure.
+///
+/// Never panics. A write that fails is kept for [`output_failure`].
 pub fn emit_result(msg: &str) {
-    println!("{msg}");
+    note_failure(write_result(&mut std::io::stdout().lock(), msg));
 }
 
 /// Emit an error diagnostic according to the configured format.
@@ -596,6 +626,28 @@ mod tests {
                 .render_json()
                 .unwrap()
                 .contains("change_target")
+        );
+    }
+
+    /// Trace: FR-004-AC-6
+    #[test]
+    fn json_diagnostic_carries_the_code_unchanged_and_the_human_line_never_shows_it() {
+        let record =
+            Record::warning("Advisory", "an import is unused").with_fields(DiagnosticFields {
+                code: Some("semantic.unused-import"),
+                path: Some("manifest.yaml"),
+                ..DiagnosticFields::default()
+            });
+        assert_eq!(
+            record.render_json().unwrap(),
+            r#"{"kind":"Advisory","message":"an import is unused","severity":"warning","code":"semantic.unused-import","path":"manifest.yaml"}"#
+        );
+        assert_eq!(record.render_human(false), "warning: an import is unused");
+        assert!(
+            !Record::error("Invalid", "no code")
+                .render_json()
+                .unwrap()
+                .contains("code\":")
         );
     }
 

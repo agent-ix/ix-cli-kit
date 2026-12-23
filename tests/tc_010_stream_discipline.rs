@@ -23,6 +23,7 @@ const FIXTURE: &str = env!("CARGO_BIN_EXE_version_fixture");
 
 /// Trace: FR-003-AC-1
 /// Trace: FR-003-AC-2
+/// Trace: FR-003-AC-7
 /// `tc_010`: the payload lands on stdout, the diagnostic lands on stderr, and
 /// neither appears on the other stream.
 #[test]
@@ -31,6 +32,11 @@ fn tc_010_results_go_to_stdout_and_diagnostics_go_to_stderr() {
     let stdout = String::from_utf8(output.stdout).unwrap();
     let stderr = String::from_utf8(output.stderr).unwrap();
 
+    // The fixture exits `Internal` when a write failed, so `Partial` shows none did.
+    assert_eq!(
+        output.status.code(),
+        Some(i32::from(Outcome::Partial.code()))
+    );
     assert!(
         !stdout.is_empty(),
         "stdout was empty; stderr was {stderr:?}"
@@ -86,4 +92,57 @@ fn tc_013_bad_argv_exits_invalid() {
         Some(i32::from(Outcome::Invalid.code()))
     );
     assert!(output.stdout.is_empty(), "a diagnostic reached stdout");
+}
+
+/// Run the fixture's `report` with one stream on a device that is always full.
+#[cfg(target_os = "linux")]
+fn report_with_full(stream: fn(&mut Command, std::process::Stdio)) -> std::process::Output {
+    let full = std::fs::OpenOptions::new()
+        .write(true)
+        .open("/dev/full")
+        .unwrap();
+    let mut command = Command::new(FIXTURE);
+    command
+        .arg("report")
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    stream(&mut command, full.into());
+    command.spawn().unwrap().wait_with_output().unwrap()
+}
+
+/// Trace: FR-003-AC-5
+/// `tc_014`: a result that cannot be written is a failure the binary can report,
+/// not a panic, and the diagnostic still reaches stderr.
+#[cfg(target_os = "linux")]
+#[test]
+fn tc_014_a_full_stdout_is_reported_and_does_not_panic() {
+    let output = report_with_full(|command, full| {
+        command.stdout(full);
+    });
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(
+        output.status.code(),
+        Some(i32::from(Outcome::Internal.code())),
+        "{stderr}"
+    );
+    assert_eq!(stderr, "warning: one finding was reported\n");
+}
+
+/// Trace: FR-003-AC-6
+/// `tc_015`: a diagnostic that cannot be written does not panic either, and the
+/// payload is complete.
+#[cfg(target_os = "linux")]
+#[test]
+fn tc_015_a_full_stderr_is_reported_and_does_not_panic() {
+    let output = report_with_full(|command, full| {
+        command.stderr(full);
+    });
+    assert_eq!(
+        output.status.code(),
+        Some(i32::from(Outcome::Internal.code()))
+    );
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        "{\"alpha\":{\"a\":1,\"b\":2},\"zeta\":1}\n"
+    );
 }

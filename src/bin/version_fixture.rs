@@ -11,27 +11,33 @@
 //! It deliberately parses argv by hand. This crate has no `clap` dependency and
 //! must keep none — see the crate header.
 
-use std::io::Write as _;
-
 use ix_cli_kit::streams::{ColorChoice, DiagnosticFields, Diagnostics, DiagnosticsFormat, Record};
 use ix_cli_kit::{Outcome, json, streams};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn main() -> std::process::ExitCode {
+    let outcome = run();
+    if streams::output_failure().is_some() {
+        return Outcome::Internal.into();
+    }
+    outcome.into()
+}
+
+fn run() -> Outcome {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let out = Diagnostics::resolved(DiagnosticsFormat::Human, ColorChoice::Never);
 
     match args.first().map(String::as_str) {
         Some("--version") => {
             streams::emit_result(&format!("ix-cli-kit-fixture {VERSION}"));
-            Outcome::Ok.into()
+            Outcome::Ok
         }
         Some("--help") => {
             streams::emit_result(&format!(
                 "ix-cli-kit-fixture {VERSION}\n\nUsage: ix-cli-kit-fixture <--version|--help|report>"
             ));
-            Outcome::Ok.into()
+            Outcome::Ok
         }
         Some("report") => report(out),
         other => {
@@ -40,7 +46,7 @@ fn main() -> std::process::ExitCode {
                 |arg| format!("unknown argument: {arg}"),
             );
             Record::error("argv", &message).emit(out);
-            Outcome::Invalid.into()
+            Outcome::Invalid
         }
     }
 }
@@ -48,19 +54,18 @@ fn main() -> std::process::ExitCode {
 /// Emit a complete payload on stdout and a diagnostic on stderr, then exit
 /// `Partial`: the exact shape the taxonomy exists for — findings present, and
 /// the run itself intact.
-fn report(out: Diagnostics) -> std::process::ExitCode {
+fn report(out: Diagnostics) -> Outcome {
     let payload = serde_json::json!({ "zeta": 1, "alpha": { "b": 2, "a": 1 } });
     let Ok(encoded) = json::encode_canonical(&payload, false) else {
         Record::error("json", "the payload could not be encoded").emit(out);
-        return Outcome::Internal.into();
+        return Outcome::Internal;
     };
     streams::emit_result(&encoded);
-    let _ = std::io::stdout().flush();
     Record::warning("finding", "one finding was reported")
         .with_fields(DiagnosticFields {
             subject: Some("alpha"),
             ..DiagnosticFields::default()
         })
         .emit(out);
-    Outcome::Partial.into()
+    Outcome::Partial
 }
