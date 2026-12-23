@@ -45,6 +45,8 @@ A crate that only offered `emit` would be unusable to both.
   record; the crate renders it unchanged and never derives one from the message.
 - The crate SHALL carry `change_target` separately from `subject` and `remedy`, so a
   machine consumer can identify the specific value or declaration to edit.
+- The crate SHALL carry `archetype`, `declaration` and `row_id`: the class of the document or
+  record a diagnostic is about, the declared rule or field that failed, and the row it failed on.
 - The crate SHALL omit an unpopulated diagnostic field from the JSON shape rather than
   emit it as null.
 - If the JSON shape cannot be encoded, then the crate SHALL emit a marked
@@ -69,6 +71,7 @@ A crate that only offered `emit` would be unusable to both.
 | FR-004-AC-4 | A record written to an arbitrary sink appears on that sink and not on the process's streams. | Test |
 | FR-004-AC-5 | A populated `change_target` appears between `subject` and `remedy` in a JSON diagnostic; when absent it is omitted. | Test |
 | FR-004-AC-6 | A populated `code` appears first among the typed fields of a JSON diagnostic, unchanged; when absent it is omitted, and the human shape never shows it. | Test |
+| FR-004-AC-7 | Populated `archetype`, `declaration` and `row_id` fields appear, in that order, after `remedy` in a JSON diagnostic; each is omitted when absent. | Test |
 
 ## Dependencies
 
