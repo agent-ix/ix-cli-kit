@@ -30,6 +30,8 @@ file** while 90,462 bytes went to stderr, and the census line
 - `write_result(&mut W, &str)` — the same line to an arbitrary sink.
 - `write_primary_stdout(&[u8])` — primary command output as bytes, written and flushed.
 - `Record::emit` / `Record::write` — a diagnostic on stderr, or to an arbitrary sink.
+- `output_failure() -> Option<io::ErrorKind>` — the first write that `emit_result` or
+  `Record::emit` could not complete in this process.
 
 ## Behavior
 
@@ -39,6 +41,14 @@ file** while 90,462 bytes went to stderr, and the census line
 - The crate SHALL NOT apply a colour escape to a result, even when colour is enabled: a
   number is not a severity.
 - The crate SHALL flush stdout after writing primary output bytes.
+- If a write to stdout or stderr fails, then the crate SHALL NOT panic. A full disk, a
+  disk quota or a closed pipe is a fact about the caller's streams, and a binary built
+  with `panic = "abort"` turns the panic into a signal with no diagnostic and no exit
+  status from [FR-001](./FR-001-exit-taxonomy.md).
+- When `emit_result`, `Record::emit` or a helper over it cannot complete a write, the
+  crate SHALL retain the kind of the first such failure for `output_failure`, so a
+  binary can report `Outcome::Internal` when it exits. The functions that return an
+  `io::Result` report their failure through that result alone.
 
 ## Constraints
 
@@ -55,6 +65,9 @@ file** while 90,462 bytes went to stderr, and the census line
 | FR-003-AC-2 | For the same run, the diagnostic appears on stderr and does not appear on stdout. | Test (TC-010) |
 | FR-003-AC-3 | A result written to a sink contains the message and a newline and no escape byte `0x1b`. | Test |
 | FR-003-AC-4 | `write_primary_stdout` flushes after writing. | Inspection |
+| FR-003-AC-5 | When stdout cannot be written, `emit_result` returns without a panic and `output_failure` returns the kind of the failure. | Test (TC-014) |
+| FR-003-AC-6 | When stderr cannot be written, `Record::emit` returns without a panic and `output_failure` returns the kind of the failure. | Test (TC-015) |
+| FR-003-AC-7 | When every write succeeds, `output_failure` returns `None`. | Test (TC-010) |
 
 ## Dependencies
 

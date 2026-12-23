@@ -81,7 +81,7 @@ The census that produced these counts asked "does it have a config FILE" and got
 | secrets | `ix-projects` and one Rust CLI are planned adopters | OS backend, redaction, source reporting | **IMPLEMENTED by SWM-12.** The app and CLI flow is defined in FR-014 through FR-016 and NFR-004. The capability is off by default and has target-gated OS dependencies. Consumer adoption remains a separate branch-dependency change, with the resolved commit recorded in each consumer's lockfile. This does not specify a TUI login flow. |
 | device-auth | 0 | a polling flow, token storage, refresh, revocation | A separate written device-auth flow covering polling, refresh, and revocation is required; SWM-12 covers local credential storage only. |
 | marketplace | 0 | a registry protocol and a trust model | A registry protocol exists in specification and a Rust consumer needs to read it. |
-| stable error-code envelope | 0 | a numbering authority, a stability promise per code | Two consumers need machine-stable error identity beyond the five-member exit taxonomy. Until then `streams::DiagnosticFields` carries `reason` as free text. |
+| stable error-code envelope | 0 | a numbering authority, a stability promise per code | Two consumers need machine-stable error identity beyond the five-member exit taxonomy. Until then `streams::DiagnosticFields` carries `code` and `reason` as strings the consumer owns. |
 
 ## Consuming this crate
 

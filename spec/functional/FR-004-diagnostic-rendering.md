@@ -40,6 +40,9 @@ A crate that only offered `emit` would be unusable to both.
   in the bold-yellow escape, and SHALL reset at the end of the line.
 - The crate SHALL render the JSON shape carrying the record's kind, severity spelling,
   message, and each populated field of [`DiagnosticFields`].
+- The crate SHALL carry `code`, the stable name of the condition a record reports, separately
+  from `kind`, the class of record. The consumer owns the set of codes and supplies one per
+  record; the crate renders it unchanged and never derives one from the message.
 - The crate SHALL carry `change_target` separately from `subject` and `remedy`, so a
   machine consumer can identify the specific value or declaration to edit.
 - The crate SHALL omit an unpopulated diagnostic field from the JSON shape rather than
@@ -65,6 +68,7 @@ A crate that only offered `emit` would be unusable to both.
 | FR-004-AC-3 | The JSON shape of a record carries its kind, its severity spelling, and every populated typed field. | Test |
 | FR-004-AC-4 | A record written to an arbitrary sink appears on that sink and not on the process's streams. | Test |
 | FR-004-AC-5 | A populated `change_target` appears between `subject` and `remedy` in a JSON diagnostic; when absent it is omitted. | Test |
+| FR-004-AC-6 | A populated `code` appears first among the typed fields of a JSON diagnostic, unchanged; when absent it is omitted, and the human shape never shows it. | Test |
 
 ## Dependencies
 
