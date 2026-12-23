@@ -68,6 +68,7 @@ file** while 90,462 bytes went to stderr, and the census line
 | FR-003-AC-5 | When stdout cannot be written, `emit_result` returns without a panic and `output_failure` returns the kind of the failure. | Test (TC-014) |
 | FR-003-AC-6 | When stderr cannot be written, `Record::emit` returns without a panic and `output_failure` returns the kind of the failure. | Test (TC-015) |
 | FR-003-AC-7 | When every write succeeds, `output_failure` returns `None`. | Test (TC-010) |
+| FR-003-AC-8 | When more than one write fails, `output_failure` returns the kind of the first failure. | Test (TC-016) |
 
 ## Dependencies
 
