@@ -76,14 +76,19 @@ pub fn parse_functions(json: &str) -> Result<Vec<Function>, KitError> {
     serde_json::from_str(json).map_err(KitError::FunctionList)
 }
 
-/// Whether `text` would break the table row that holds it.
-fn breaks_a_table(text: &str) -> bool {
+/// Where the first pipe of `text` that no backslash escapes is.
+pub(super) fn unescaped_pipe(text: &str) -> Option<usize> {
     let mut escaped = false;
-    text.chars().any(|c| {
-        let breaks = matches!(c, '\n' | '\r') || (c == '|' && !escaped);
+    text.char_indices().find_map(|(at, c)| {
+        let found = c == '|' && !escaped;
         escaped = c == '\\' && !escaped;
-        breaks
+        found.then_some(at)
     })
+}
+
+/// Whether `text` would break the table row that holds it.
+pub(super) fn breaks_a_table(text: &str) -> bool {
+    text.contains(['\n', '\r']) || unescaped_pipe(text).is_some()
 }
 
 /// Check a function list against the shipped tests.

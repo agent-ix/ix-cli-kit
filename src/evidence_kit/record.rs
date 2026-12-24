@@ -8,7 +8,7 @@ use ix_trace_rs::implements;
 use serde::{Deserialize, Serialize};
 
 /// One retained self-test run.
-#[implements("FR-019-AC-1")]
+#[implements("FR-019-AC-1", "FR-019-AC-2")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct RunRecord {

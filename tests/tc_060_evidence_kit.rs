@@ -183,10 +183,26 @@ fn tc_060_record_round_trip_has_the_declared_members() {
     assert_eq!(words, ["pass", "fail", "error", "not-executed"]);
     let read: RunRecord = serde_json::from_value(json.clone()).expect("reads");
     assert_eq!(read, written);
+}
 
-    let mut extra = json;
+#[trace("FR-019-AC-2")]
+#[test]
+fn tc_060_record_reading_rules() {
+    let written = record(&[]);
+    let json = serde_json::to_value(&written).expect("serialises");
+
+    let mut extra = json.clone();
     extra["extra"] = 1.into();
     assert!(serde_json::from_value::<RunRecord>(extra).is_err());
+
+    let mut older = json;
+    older
+        .as_object_mut()
+        .expect("an object")
+        .remove("expectedTests")
+        .expect("the member is written");
+    let read: RunRecord = serde_json::from_value(older).expect("reads without expectedTests");
+    assert_eq!(read.expected_tests, Vec::<String>::new());
 }
 
 #[trace("FR-020-AC-1")]
@@ -386,10 +402,17 @@ fn tc_060_fixed_parts_are_present_and_entries_blank() {
 #[trace("FR-020-AC-6")]
 #[test]
 fn tc_060_a_kit_names_only_its_own_tool() {
-    for (own, other) in [("alpha-tool", "beta-tool"), ("beta-tool", "alpha-tool")] {
-        let shown = kit_of(own, &record(&[]));
+    // Real consumers' names, so that one left in the fixed text is seen.
+    let names = ["quoin", "quire-cli", "engineering-assurance"];
+    for own in names {
+        let mut run = record(&[]);
+        own.clone_into(&mut run.tool);
+        let shown = kit_of(own, &run);
         holds(&shown, own);
-        assert!(!shown.contains(other), "{shown}");
+        let lower = shown.to_lowercase();
+        for other in names.into_iter().filter(|other| *other != own) {
+            assert!(!lower.contains(other), "{own} names {other}: {shown}");
+        }
         assert!(!shown.contains("{tool}"), "{shown}");
     }
 }
@@ -404,6 +427,9 @@ fn tc_060_wording_findings() {
         "(Table 3)",
         "Annex D.1 applies",
         "Table A-1",
+        "see sub-clause 7.4",
+        "Sub-clauses 4 and 5",
+        "Annexes A and B",
     ] {
         assert!(!wording_findings(said).is_empty(), "{said} is not reported");
     }
@@ -441,5 +467,21 @@ fn tc_060_criterion_statements_from_requirement_tables() {
     assert!(matches!(
         criterion_statements(&spec, &ids),
         Err(KitError::TwoRows(id)) if id == "FR-900-AC-1"
+    ));
+    rows(
+        "| ID | Constraint | Type | Validation |\n| --- | --- | --- | --- |\n\
+         | FR-900-CON-1 | Reads no network. | Safety | Test |\n",
+    );
+    let constraint = BTreeSet::from(["FR-900-CON-1".to_owned()]);
+    assert_eq!(
+        criterion_statements(&spec, &constraint).expect("found"),
+        BTreeMap::from([("FR-900-CON-1".to_owned(), "Reads no network.".to_owned())])
+    );
+
+    let mut broken = statements();
+    broken.insert("FR-900-AC-1".to_owned(), "One | Safety".to_owned());
+    assert!(matches!(
+        render(&tool("probe"), &record(&[]), &functions(), SHIPPED, &broken),
+        Err(KitError::TableText(text)) if text == "One | Safety"
     ));
 }

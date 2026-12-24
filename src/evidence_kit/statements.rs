@@ -10,10 +10,11 @@ use std::path::Path;
 use ix_trace_rs::implements;
 
 use super::KitError;
+use super::functions::unescaped_pipe;
 
-/// The statement of each id in `ids`, from the `| <id> | <statement> | ... |`
-/// rows of the files under `spec/functional` and `spec/non-functional`. A
-/// build script that calls this states its own `rerun-if-changed` paths.
+/// The statement of each id in `ids`: the second cell of its
+/// `| <id> | <statement> | ... |` row, up to the first unescaped pipe, in the
+/// files under `spec/functional` and `spec/non-functional`. A build script that calls this states its own `rerun-if-changed` paths.
 ///
 /// # Errors
 ///
@@ -48,9 +49,10 @@ pub fn criterion_statements(
                 else {
                     continue;
                 };
-                let Some((statement, _)) = rest.rsplit_once(" | ") else {
+                let Some(end) = unescaped_pipe(rest) else {
                     continue;
                 };
+                let (statement, _) = rest.split_at(end);
                 if ids.contains(id)
                     && statements
                         .insert(id.to_owned(), statement.trim().to_owned())

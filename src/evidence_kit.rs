@@ -166,7 +166,7 @@ fn embedded_body(document: &str) -> String {
 }
 
 /// One claimed function. A result stands only beside what a test checks.
-#[implements("FR-020-AC-3", "FR-020-AC-4")]
+#[implements("FR-020-AC-3", "FR-020-AC-4", "FR-020-AC-8")]
 fn function_section(
     out: &mut String,
     function: &Function,
@@ -210,6 +210,9 @@ fn function_section(
             let statement = statements
                 .get(&criterion.id)
                 .ok_or_else(|| KitError::NoStatement(criterion.id.clone()))?;
+            if functions::breaks_a_table(statement) {
+                return Err(KitError::TableText(statement.clone()));
+            }
             let (checked, shown) = if criterion.checked.is_empty() {
                 ("none", "not checked")
             } else {
@@ -425,7 +428,16 @@ pub fn wording_findings(kit: &str) -> Vec<String> {
         let name = lower.trim_matches(|c: char| !c.is_alphanumeric());
         let numbered = matches!(
             name,
-            "clause" | "clauses" | "subclause" | "subclauses" | "table" | "tables" | "annex"
+            "clause"
+                | "clauses"
+                | "subclause"
+                | "subclauses"
+                | "sub-clause"
+                | "sub-clauses"
+                | "table"
+                | "tables"
+                | "annex"
+                | "annexes"
         );
         if let Some(next) = words.get(index + 1)
             && numbered
