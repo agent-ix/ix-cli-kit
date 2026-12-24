@@ -14,6 +14,7 @@
 //! | [`version`] | build-time source provenance, and the agreement assertion |
 //! | [`config`] | the precedence ORDER — flag > env > file > default, and unioned search paths |
 //! | `secrets` | opt-in OS credential storage and secret-source precedence |
+//! | `evidence_kit` (opt-in) | the self-test run record, the tool evidence kit and seeded-fault checks |
 //!
 //! [`config`] owns the order and never the locations: the ecosystem's default
 //! module root is `~/.ix/filament/modules`, and a shared crate that decided
@@ -53,6 +54,8 @@
 #![forbid(unsafe_code)]
 
 pub mod config;
+#[cfg(feature = "evidence-kit")]
+pub mod evidence_kit;
 pub mod exit;
 pub mod json;
 #[cfg(feature = "self-update")]

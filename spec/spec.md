@@ -60,6 +60,8 @@ default-off `self-update` feature.
   with the resolved commit recorded in each consumer's `Cargo.lock`.
 - Consumer-configured self-update through npm or Cargo, behind the default-off
   `self-update` feature.
+- A shared self-test run record type, tool evidence kit renderer and seeded-fault check,
+  behind the default-off `evidence-kit` feature.
 
 ### 2.2 Out of Scope
 
@@ -189,6 +191,9 @@ The artifacts are normative; this table is an index.
 | [FR-015](./functional/FR-015-secret-source-precedence.md) | `secrets` | Resolve secret overrides and report their source without revealing values |
 | [FR-016](./functional/FR-016-shared-adoption.md) | crate | Adopt the shared credential contract from an app and a Rust CLI |
 | [FR-017](./functional/FR-017-pass-through-caller-exit-code.md) | `exit` | Pass through caller-owned exit codes without interpreting them |
+| [FR-019](./functional/FR-019-self-test-run-record-type.md) | `evidence_kit` | Provide the self-test run record type |
+| [FR-020](./functional/FR-020-render-a-tool-evidence-kit.md) | `evidence_kit` | Render a tool evidence kit |
+| [FR-021](./functional/FR-021-check-that-a-seeded-fault-is-noticed.md) | `evidence_kit` | Check that a seeded fault is noticed |
 | [NFR-001](./non-functional/NFR-001-canonical-encoding-is-feature-independent.md) | `json` | Canonical encoding holds under dependency feature unification |
 | [NFR-002](./non-functional/NFR-002-provenance-and-licence-headers.md) | crate | Every source file declares its licence and the crate stays unpublished |
 | [NFR-003](./non-functional/NFR-003-dependency-floor.md) | crate | The dependency surface stays minimal and is declared as caret ranges |
