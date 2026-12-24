@@ -18,6 +18,7 @@ The name is deliberate and should not drift back. An earlier working name, `ix-c
 | `version` | build-time source provenance, and the agreement assertion |
 | `config` | the precedence ORDER — flag > env > file > default, and unioned search paths |
 | `secrets` | opt-in app-scoped OS credential storage and secret-source precedence |
+| `evidence_kit` | opt-in (`evidence-kit` feature) self-test run record, tool evidence kit renderer and seeded-fault check |
 
 ### `exit` — one taxonomy, adopted verbatim
 
