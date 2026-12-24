@@ -445,7 +445,10 @@ mod tests {
     /// Provenance: quire-cli TC-086 — no override yields an empty arg vec.
     #[test]
     fn registry_args_omitted_when_no_override() {
-        assert!(registry_args("@agent-ix/quire-cli", None).is_empty());
+        assert_eq!(
+            registry_args("@agent-ix/quire-cli", None),
+            Vec::<String>::new()
+        );
     }
 
     /// Trace: FR-018-AC-3
