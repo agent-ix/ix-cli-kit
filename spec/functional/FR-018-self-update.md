@@ -42,7 +42,11 @@ and release URLs, and the spelling of its own update command.
 - A scoped npm registry override SHALL use the scope-specific npm flag.
 - For Cargo, a check SHALL report branch tracking without inventing a latest
   version.
-- For Cargo, an update SHALL invoke `cargo install --git <repo> --force`.
+- For Cargo, an update SHALL invoke `cargo install --git <repo> --locked --force`,
+  so that the build uses the dependency versions recorded in the repository.
+- For a Cargo update, the crate SHALL start Cargo in the directory of the running
+  executable and with only the absolute `PATH` entries. The caller's directory can
+  hold a toolchain file that selects another `cargo`.
 - The crate SHALL report package-manager launch and nonzero exit failures as
   typed errors.
 - The crate SHALL return messages rather than write them to a stream.
@@ -67,6 +71,8 @@ and release URLs, and the spelling of its own update command.
 | FR-018-AC-4 | A Cargo check reports branch tracking with no latest version and names the configured repository and update command. | Test |
 | FR-018-AC-5 | Reports created from a second consumer's config contain that consumer's identities and no first-consumer identity. | Test |
 | FR-018-AC-6 | A missing package-manager executable produces a typed spawn error naming the attempted action and program. | Test |
+| FR-018-AC-7 | A Cargo update invokes Cargo once with the configured repository, `--locked` and `--force`. The manual Cargo instruction also contains `--locked`. | Test |
+| FR-018-AC-8 | A Cargo update started in a project directory runs in the directory of the consumer's executable and does not use a `cargo` from a relative `PATH` entry. | Test |
 
 ## Dependencies
 

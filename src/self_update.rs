@@ -55,7 +55,9 @@
 //! because none of them happened in the original: the package manager does all
 //! of it. A kit that grew those on the way across would not be a move.
 
-use std::path::Path;
+use std::ffi::OsString;
+use std::io;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// How the running binary was placed on disk. Determines which package manager
@@ -305,7 +307,9 @@ fn npm_update(
     let spec = format!("{}@latest", cfg.npm_package);
     let mut args = vec!["install", "-g", spec.as_str()];
     args.extend(reg_args.iter().map(String::as_str));
-    run_inherited("npm", &args, "running npm install -g to upgrade")?;
+    let mut command = Command::new("npm");
+    command.args(&args);
+    run_inherited(command, "npm", "running npm install -g to upgrade")?;
     Ok(SelfUpdateReport {
         source: InstallSource::Npm,
         action: Action::Installed,
@@ -337,11 +341,13 @@ fn cargo_update(
         });
     }
 
-    run_inherited(
-        "cargo",
-        &["install", "--git", cfg.cargo_git, "--force"],
-        "running cargo install --git to upgrade",
-    )?;
+    let action = "running cargo install --git to upgrade";
+    let mut command = Command::new("cargo");
+    command
+        .args(["install", "--git", cfg.cargo_git, "--locked", "--force"])
+        .current_dir(executable_directory()?)
+        .env("PATH", absolute_search_path());
+    run_inherited(command, "cargo", action)?;
     Ok(SelfUpdateReport {
         source: InstallSource::Cargo,
         action: Action::Installed,
@@ -359,7 +365,7 @@ fn manual_report(cfg: &SelfUpdateConfig) -> SelfUpdateReport {
             cfg.npm_package
         ),
         format!(
-            "if installed via cargo: cargo install --git {} --force",
+            "if installed via cargo: cargo install --git {} --locked --force",
             cfg.cargo_git
         ),
         format!("or download the latest release: {}", cfg.releases_url),
@@ -371,20 +377,40 @@ fn manual_report(cfg: &SelfUpdateConfig) -> SelfUpdateReport {
     }
 }
 
+/// Directory of the running executable, where Cargo starts.
+///
+/// The caller may run this CLI inside any project. A toolchain file there would
+/// choose the program that `cargo` resolves to, and so the program that
+/// replaces this binary.
+fn executable_directory() -> Result<PathBuf, SelfUpdateError> {
+    std::env::current_exe()
+        .and_then(|path| path.canonicalize())
+        .and_then(|path| {
+            path.parent()
+                .map(Path::to_path_buf)
+                .ok_or_else(|| io::ErrorKind::NotFound.into())
+        })
+        .map_err(|source| SelfUpdateError::CurrentExe { source })
+}
+
+/// `PATH` without the entries that depend on a working directory.
+fn absolute_search_path() -> OsString {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    std::env::join_paths(std::env::split_paths(&path).filter(|entry| entry.is_absolute()))
+        .unwrap_or_default()
+}
+
 /// Run a command with inherited stdio; non-zero exit is an error.
 fn run_inherited(
+    mut command: Command,
     program: &'static str,
-    args: &[&str],
     action: &'static str,
 ) -> Result<(), SelfUpdateError> {
-    let status = Command::new(program)
-        .args(args)
-        .status()
-        .map_err(|source| SelfUpdateError::Spawn {
-            action,
-            program,
-            source,
-        })?;
+    let status = command.status().map_err(|source| SelfUpdateError::Spawn {
+        action,
+        program,
+        source,
+    })?;
     if !status.success() {
         return Err(SelfUpdateError::Failed {
             action,
@@ -522,6 +548,7 @@ mod tests {
     }
 
     /// Trace: FR-018-AC-2
+    /// Trace: FR-018-AC-7
     /// Provenance: quire-cli TC-087 — `run_for_source(Unknown)` reports Manual
     /// and installs nothing.
     #[test]
@@ -536,7 +563,9 @@ mod tests {
         // Carries both upgrade recipes and the releases URL.
         let joined = report.messages.join("\n");
         assert!(joined.contains("npm install -g @agent-ix/quire-cli@latest"));
-        assert!(joined.contains("cargo install --git"));
+        assert!(
+            joined.contains("cargo install --git https://github.com/agent-ix/quire-cli --locked")
+        );
         assert!(joined.contains("releases"));
     }
 
@@ -601,12 +630,8 @@ mod tests {
     /// Trace: FR-018-AC-6
     #[test]
     fn missing_package_manager_is_a_typed_spawn_failure() {
-        let error = run_inherited(
-            "ix-cli-kit-missing-package-manager-for-test",
-            &[],
-            "running update",
-        )
-        .unwrap_err();
+        let program = "ix-cli-kit-missing-package-manager-for-test";
+        let error = run_inherited(Command::new(program), program, "running update").unwrap_err();
         assert!(matches!(
             error,
             SelfUpdateError::Spawn {
