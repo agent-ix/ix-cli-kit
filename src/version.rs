@@ -110,6 +110,17 @@ pub fn short_revision(revision: &str) -> &str {
     revision.get(..8).unwrap_or(revision)
 }
 
+/// The working-tree state of the whole checkout. Cargo adds `.cargo-ok` to the checkouts
+/// that `cargo install --git` builds, so that file is not a change to the source.
+const STATUS: &[&str] = &[
+    "status",
+    "--porcelain",
+    "--untracked-files=normal",
+    "--",
+    ":(top)",
+    ":(top,exclude).cargo-ok",
+];
+
 /// Read the source identity of a git checkout.
 ///
 /// Returns [`UNKNOWN`] / [`SourceState::Unknown`] rather than guessing when git
@@ -128,7 +139,7 @@ pub fn source_identity(repo: &Path) -> SourceIdentity {
     if revision.len() != 40 || !revision.bytes().all(|b| b.is_ascii_hexdigit()) {
         return unknown;
     }
-    let state = match git(repo, &["status", "--porcelain", "--untracked-files=normal"]) {
+    let state = match git(repo, STATUS) {
         Some(status) if status.is_empty() => SourceState::Clean,
         Some(_) => SourceState::Dirty,
         None => SourceState::Unknown,
@@ -163,6 +174,8 @@ fn git(repo: &Path, args: &[&str]) -> Option<String> {
         .arg("-C")
         .arg(repo)
         .args(args)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
         .output()
         .ok()?;
     if !output.status.success() {
@@ -470,13 +483,14 @@ pub mod build {
     ///
     /// and read them back with `env!("MY_TOOL_SOURCE_SHORT")`.
     ///
-    /// The rerun triggers are not a nicety. Without them cargo caches the build
-    /// script across commits and a release binary ships the revision of
-    /// whatever tree happened to be checked out when the script last ran.
+    /// The script runs on every build. Without that cargo caches it across commits and
+    /// checkouts, and a binary ships the revision of another tree. Read the manifest
+    /// directory with `std::env::var`, not `env!`: a shared build directory can run a
+    /// script that was compiled in another checkout.
     #[must_use]
     pub fn emit_source_provenance(prefix: &str, repo: &Path) -> SourceIdentity {
         println!("cargo:rerun-if-changed=build.rs");
-        register_rerun_triggers(repo);
+        register_rerun_triggers();
         let identity = source_identity(repo);
         println!(
             "cargo:rustc-env={prefix}_SOURCE_REVISION={}",
@@ -501,32 +515,11 @@ pub mod build {
         println!("cargo:rustc-env={key}={}", value.unwrap_or(UNKNOWN));
     }
 
-    fn register_rerun_triggers(repo: &Path) {
-        let git = |args: &[&str]| {
-            std::process::Command::new("git")
-                .arg("-C")
-                .arg(repo)
-                .args(args)
-                .output()
-                .ok()
-                .filter(|output| output.status.success())
-                .map(|output| String::from_utf8_lossy(&output.stdout).into_owned())
-        };
-        if let Some(files) = git(&["ls-files"]) {
-            for file in files.lines() {
-                println!("cargo:rerun-if-changed={}", repo.join(file).display());
-            }
-        }
-        if let Some(git_dir) = git(&["rev-parse", "--git-dir"]) {
-            let git_dir = git_dir.trim();
-            let git_dir = if Path::new(git_dir).is_absolute() {
-                std::path::PathBuf::from(git_dir)
-            } else {
-                repo.join(git_dir)
-            };
-            println!("cargo:rerun-if-changed={}", git_dir.join("HEAD").display());
-            println!("cargo:rerun-if-changed={}", git_dir.join("index").display());
-        }
+    /// A path that never exists. Cargo then runs the build script on every build. Watching
+    /// the files of one checkout would let another checkout that shares the build
+    /// directory keep that stamp.
+    fn register_rerun_triggers() {
+        println!("cargo:rerun-if-changed=ix-cli-kit/always-stamp");
     }
 }
 
