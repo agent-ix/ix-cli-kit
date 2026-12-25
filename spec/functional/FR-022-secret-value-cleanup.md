@@ -28,7 +28,7 @@ outside its lifetime.
 
 | ID | Criteria | Verification |
 |----|----------|--------------|
-| FR-022-AC-1 | Every `SecretValue`, including each clone, owns a string whose full current allocation is overwritten with compiler-preserved writes on drop before the allocation is freed. | Inspection |
+| FR-022-AC-1 | On drop, each `SecretValue`, including each clone, overwrites all bytes within its owned `String::capacity()` using compiler-preserved writes before deallocation. Allocator slack beyond that capacity and copies held by the operating system are outside this buffer's scope. | Inspection |
 | FR-022-AC-2 | A value constructed from an owned or borrowed UTF-8 string compares by content, borrows the same content through `expose_secret()`, and renders a redacted `Debug` value. After dropping the original, its clone still exposes the same content. | Test |
 
 ## Dependencies
