@@ -69,6 +69,9 @@ pub enum InstallSource {
     Npm,
     /// Installed via `cargo install`; the executable lives under `~/.cargo`.
     Cargo,
+    /// Installed by `ix` as a module; the executable lives in the content store
+    /// of `ix`, which checks its digest. Only `ix update` replaces it.
+    Ix,
     /// Some other placement (prebuilt tarball dropped on `$PATH`, a copied
     /// binary, a dev build). We cannot safely guess an upgrade command.
     Unknown,
@@ -123,7 +126,7 @@ pub enum Action {
     },
     /// An upgrade command ran to completion.
     Installed,
-    /// The install source was unknown; the report carries manual instructions.
+    /// Nothing was run; the report says how to upgrade.
     Manual,
 }
 
@@ -218,6 +221,9 @@ fn registry_args(npm_package: &str, registry: Option<&str>) -> Vec<String> {
 /// literally named `node_modules-tools`. npm wins if both appear.
 #[must_use]
 pub fn detect_source(exe_path: &Path) -> InstallSource {
+    if in_ix_content_store(exe_path) {
+        return InstallSource::Ix;
+    }
     let mut npm = false;
     let mut cargo = false;
     for component in exe_path.components() {
@@ -235,6 +241,31 @@ pub fn detect_source(exe_path: &Path) -> InstallSource {
         InstallSource::Cargo
     } else {
         InstallSource::Unknown
+    }
+}
+
+/// Whether the path runs through `module-lifecycle/v1/content/<sha256>`.
+fn in_ix_content_store(exe_path: &Path) -> bool {
+    let names: Vec<_> = exe_path
+        .components()
+        .map(|component| component.as_os_str().to_str().unwrap_or_default())
+        .collect();
+    names.windows(4).any(|window| {
+        matches!(window, ["module-lifecycle", "v1", "content", digest]
+            if digest.len() == 64
+                && digest.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
+    })
+}
+
+/// A copy `ix` installed: replacing it would break the digest `ix` checked.
+fn ix_report() -> SelfUpdateReport {
+    SelfUpdateReport {
+        source: InstallSource::Ix,
+        action: Action::Manual,
+        messages: vec![
+            "installed by ix".to_owned(),
+            "run `ix update` to upgrade".to_owned(),
+        ],
     }
 }
 
@@ -272,6 +303,7 @@ pub fn run_for_source(
     match source {
         InstallSource::Npm => npm_update(cfg, opts),
         InstallSource::Cargo => cargo_update(cfg, opts),
+        InstallSource::Ix => Ok(ix_report()),
         InstallSource::Unknown => Ok(manual_report(cfg)),
     }
 }
@@ -640,5 +672,35 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    /// Trace: FR-018-AC-9
+    #[test]
+    fn detects_the_ix_content_store() {
+        let digest = "a".repeat(64);
+        for prefix in ["/home/u/.local/state/ix", "/home/u/.cargo/node_modules"] {
+            let path = format!("{prefix}/module-lifecycle/v1/content/{digest}/bin/quire");
+            assert_eq!(detect_source(Path::new(&path)), InstallSource::Ix);
+        }
+        for path in [
+            format!("/x/content/{digest}/bin/quire"),
+            "/x/module-lifecycle/v1/content/abc/bin/quire".to_owned(),
+        ] {
+            assert_eq!(detect_source(Path::new(&path)), InstallSource::Unknown);
+        }
+    }
+
+    /// Trace: FR-018-AC-10
+    #[test]
+    fn an_ix_install_names_ix_update_and_runs_nothing() {
+        for check in [false, true] {
+            let opts = SelfUpdateOpts {
+                check,
+                registry: None,
+            };
+            let report = run_for_source(&CFG, &opts, InstallSource::Ix).unwrap();
+            assert_eq!(report.action, Action::Manual);
+            assert!(report.messages.iter().any(|m| m.contains("`ix update`")));
+        }
     }
 }
