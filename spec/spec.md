@@ -59,7 +59,8 @@ default-off `self-update` feature.
   non-disclosure, and `branch = "main"` adoption by `ix-projects` and one Rust CLI,
   with the resolved commit recorded in each consumer's `Cargo.lock`.
 - Consumer-configured self-update through npm or Cargo, behind the default-off
-  `self-update` feature.
+  `self-update` feature. A copy that `ix` installed as a module is recognised and
+  left to `ix`.
 - A shared self-test run record type, tool evidence kit renderer and seeded-fault check,
   behind the default-off `evidence-kit` feature.
 
@@ -87,7 +88,9 @@ This specification does **not** govern:
   terminal size, or runs an event loop. That is TUI machinery owned by the consumer.
 - **The module-store on-disk layout.** `~/.ix/filament/modules` and
   `~/.ix/filament/registry.json` are owned by `quoin` (producer) and read by
-  `quire-rs`. This crate names no path.
+  `quire-rs`. This crate chooses no location for a consumer. The one path shape it
+  knows is the content store of `ix`, which `self-update` reads to recognise an
+  `ix` install (FR-018).
 - **Publication.** The crate is `publish = false`; consumers declare its `main`
   branch and record the resolved commit in their own `Cargo.lock`.
 

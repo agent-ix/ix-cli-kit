@@ -4,18 +4,19 @@
 //! Upgrading a CLI that was installed by somebody else's package manager.
 //!
 //! **This crate owns the ALGORITHM. The consumer owns the LOCATIONS and the
-//! IDENTIFIERS.** Nothing here names a repository, a package, a registry, a
-//! releases page or an install path; every one of those arrives through
-//! [`SelfUpdateConfig`], which a consuming binary declares as a `const`. The
-//! module is therefore adoptable by a second CLI without editing it.
+//! IDENTIFIERS.** Nothing here names a repository, a package, a registry or a
+//! releases page; every one of those arrives through [`SelfUpdateConfig`], which
+//! a consuming binary declares as a `const`. The module is therefore adoptable
+//! by a second CLI without editing it. The one path shape it knows is the content
+//! store of `ix`, which marks a copy that only `ix` may replace.
 //!
 //! # Origin and consumer boundary
 //!
 //! Moved from `quire-cli/src/self_update/mod.rs`, whose own header asked for
 //! exactly this: *"when the IX CLIs are ported to Rust behind a shared CLI kit
-//! crate, this whole file moves there verbatim."* The behaviour is unchanged —
-//! the same three install channels, the same npm flags, the same messages, the
-//! same tests. Two things did change and both are recorded below, because a
+//! crate, this whole file moves there verbatim."* The npm and Cargo behaviour is
+//! unchanged — the same flags and messages; the `ix` source was added here. Two
+//! things did change in the move and both are recorded below, because a
 //! silent behaviour change inside a move is the failure mode this note exists
 //! to prevent:
 //!
@@ -40,13 +41,13 @@
 //!
 //! # The feature gate, and what enabling it actually costs
 //!
-//! This module is behind the **`self-update`** Cargo feature, **default off**,
-//! The feature is off by default. Be precise about what the gate buys:
+//! This module is behind the **`self-update`** Cargo feature, **default off**.
+//! Be precise about what the gate buys:
 //!
-//! - **It pulls in no dependency at all.** Not npm-as-a-crate, not `tar`, not
+//! - **It pulls in no runtime dependency.** Not npm-as-a-crate, not `tar`, not
 //!   an HTTP client. The module is `std`-only: [`std::process::Command`],
-//!   [`std::path`] and [`std::env`]. The default build's dependency graph is
-//!   byte-for-byte what it was.
+//!   [`std::path`] and [`std::env`]. The only addition is the marker-only
+//!   `ix-trace-rs` proc macro, which runs at compile time.
 //! - **It enables spawning npm or Cargo with inherited stdio.** A consumer
 //!   that only needs the other kit modules can leave this capability off.
 //!
@@ -60,6 +61,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use ix_trace_rs::implements;
+
 /// How the running binary was placed on disk. Determines which package manager
 /// (if any) can upgrade it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -69,6 +72,9 @@ pub enum InstallSource {
     Npm,
     /// Installed via `cargo install`; the executable lives under `~/.cargo`.
     Cargo,
+    /// Installed by `ix` as a module; the executable lives in the content store
+    /// of `ix`, which checks its digest. Only `ix update` replaces it.
+    Ix,
     /// Some other placement (prebuilt tarball dropped on `$PATH`, a copied
     /// binary, a dev build). We cannot safely guess an upgrade command.
     Unknown,
@@ -123,7 +129,7 @@ pub enum Action {
     },
     /// An upgrade command ran to completion.
     Installed,
-    /// The install source was unknown; the report carries manual instructions.
+    /// Nothing was run; the report says how to upgrade.
     Manual,
 }
 
@@ -217,7 +223,11 @@ fn registry_args(npm_package: &str, registry: Option<&str>) -> Vec<String> {
 /// substrings) avoids false positives like `.cargo-backup` or a project
 /// literally named `node_modules-tools`. npm wins if both appear.
 #[must_use]
+#[implements("FR-018-AC-9")]
 pub fn detect_source(exe_path: &Path) -> InstallSource {
+    if in_ix_content_store(exe_path) {
+        return InstallSource::Ix;
+    }
     let mut npm = false;
     let mut cargo = false;
     for component in exe_path.components() {
@@ -235,6 +245,33 @@ pub fn detect_source(exe_path: &Path) -> InstallSource {
         InstallSource::Cargo
     } else {
         InstallSource::Unknown
+    }
+}
+
+/// Whether the path runs through `module-lifecycle/v1/content/<sha256>`.
+#[implements("FR-018-AC-9")]
+fn in_ix_content_store(exe_path: &Path) -> bool {
+    let names: Vec<_> = exe_path
+        .components()
+        .map(|component| component.as_os_str().to_str().unwrap_or_default())
+        .collect();
+    names.windows(4).any(|window| {
+        matches!(window, ["module-lifecycle", "v1", "content", digest]
+            if digest.len() == 64
+                && digest.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
+    })
+}
+
+/// A copy `ix` installed: replacing it would break the digest `ix` checked.
+#[implements("FR-018-AC-10")]
+fn ix_report() -> SelfUpdateReport {
+    SelfUpdateReport {
+        source: InstallSource::Ix,
+        action: Action::Manual,
+        messages: vec![
+            "installed by ix".to_owned(),
+            "run `ix update` to upgrade".to_owned(),
+        ],
     }
 }
 
@@ -272,6 +309,7 @@ pub fn run_for_source(
     match source {
         InstallSource::Npm => npm_update(cfg, opts),
         InstallSource::Cargo => cargo_update(cfg, opts),
+        InstallSource::Ix => Ok(ix_report()),
         InstallSource::Unknown => Ok(manual_report(cfg)),
     }
 }
@@ -455,6 +493,8 @@ fn run_capture(
     reason = "in a test, a panic IS the failure report; the production lints stand"
 )]
 mod tests {
+    use ix_trace_rs::trace;
+
     use super::*;
 
     // A fixture consumer, standing in for whichever CLI adopts this module.
@@ -640,5 +680,35 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[trace("FR-018-AC-9")]
+    #[test]
+    fn detects_the_ix_content_store() {
+        let digest = "a".repeat(64);
+        for prefix in ["/home/u/.local/state/ix", "/home/u/.cargo/node_modules"] {
+            let path = format!("{prefix}/module-lifecycle/v1/content/{digest}/bin/quire");
+            assert_eq!(detect_source(Path::new(&path)), InstallSource::Ix);
+        }
+        for path in [
+            format!("/x/content/{digest}/bin/quire"),
+            "/x/module-lifecycle/v1/content/abc/bin/quire".to_owned(),
+        ] {
+            assert_eq!(detect_source(Path::new(&path)), InstallSource::Unknown);
+        }
+    }
+
+    #[trace("FR-018-AC-10")]
+    #[test]
+    fn an_ix_install_names_ix_update_and_runs_nothing() {
+        for check in [false, true] {
+            let opts = SelfUpdateOpts {
+                check,
+                registry: None,
+            };
+            let report = run_for_source(&CFG, &opts, InstallSource::Ix).unwrap();
+            assert_eq!(report.action, Action::Manual);
+            assert!(report.messages.iter().any(|m| m.contains("`ix update`")));
+        }
     }
 }
