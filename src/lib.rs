@@ -15,6 +15,7 @@
 //! | [`config`] | the precedence ORDER — flag > env > file > default, and unioned search paths |
 //! | `secrets` | opt-in OS credential storage and secret-source precedence |
 //! | `evidence_kit` (opt-in) | the self-test run record, the tool evidence kit and seeded-fault checks |
+//! | `module_archive` (opt-in) | writing a released binary as an `ix` module artifact and catalog entry |
 //!
 //! [`config`] owns the order and never the locations: the ecosystem's default
 //! module root is `~/.ix/filament/modules`, and a shared crate that decided

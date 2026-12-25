@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 
 pub use ix_module::manifest::ModuleManifest;
 use ix_module::manifest::{MANIFEST_FILE, ManifestError};
+use ix_trace_rs::implements;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -76,6 +77,7 @@ fn at(path: &Path) -> impl FnOnce(io::Error) -> ModuleArchiveError + '_ {
 ///
 /// [`ModuleArchiveError`] if an entrypoint is not an executable member, or a
 /// file cannot be read, encoded or written.
+#[implements("FR-023-AC-1", "FR-023-AC-2")]
 pub fn write_archive(
     manifest: &ModuleManifest,
     files: &[ArchiveFile],
@@ -136,6 +138,7 @@ pub fn digest(bytes: &[u8]) -> String {
 ///
 /// `dependencies` is the release's list of `{ module, version }` requirements.
 #[must_use]
+#[implements("FR-023-AC-3")]
 pub fn catalog_entry(
     manifest: &ModuleManifest,
     dependencies: &Value,
@@ -177,6 +180,8 @@ pub fn catalog_entry(
     reason = "in a test, a panic IS the failure report"
 )]
 mod tests {
+    use ix_trace_rs::trace;
+
     use super::*;
 
     const MANIFEST: &str = r#"
@@ -206,7 +211,7 @@ routes = [{ path = [], help = "Run", executable = { entrypoint = "bin/demo", mod
         }]
     }
 
-    /// Trace: FR-023-AC-1
+    #[trace("FR-023-AC-1")]
     #[test]
     fn equal_inputs_give_equal_archives() {
         let dir = tempfile::tempdir().unwrap();
@@ -219,7 +224,7 @@ routes = [{ path = [], help = "Run", executable = { entrypoint = "bin/demo", mod
         assert!(String::from_utf8_lossy(&fs::read(&one).unwrap()).contains("1.2.3"));
     }
 
-    /// Trace: FR-023-AC-2
+    #[trace("FR-023-AC-2")]
     #[test]
     fn a_missing_executable_is_refused() {
         let dir = tempfile::tempdir().unwrap();
@@ -229,7 +234,7 @@ routes = [{ path = [], help = "Run", executable = { entrypoint = "bin/demo", mod
         assert!(!out.exists());
     }
 
-    /// Trace: FR-023-AC-3
+    #[trace("FR-023-AC-3")]
     #[test]
     fn the_entry_names_artifacts_dependencies_and_roots() {
         let dependencies = json!([{"module": "agent-ix/quire", "version": "^0.59"}]);

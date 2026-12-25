@@ -60,6 +60,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use ix_trace_rs::implements;
+
 /// How the running binary was placed on disk. Determines which package manager
 /// (if any) can upgrade it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -220,6 +222,7 @@ fn registry_args(npm_package: &str, registry: Option<&str>) -> Vec<String> {
 /// substrings) avoids false positives like `.cargo-backup` or a project
 /// literally named `node_modules-tools`. npm wins if both appear.
 #[must_use]
+#[implements("FR-018-AC-9")]
 pub fn detect_source(exe_path: &Path) -> InstallSource {
     if in_ix_content_store(exe_path) {
         return InstallSource::Ix;
@@ -245,6 +248,7 @@ pub fn detect_source(exe_path: &Path) -> InstallSource {
 }
 
 /// Whether the path runs through `module-lifecycle/v1/content/<sha256>`.
+#[implements("FR-018-AC-9")]
 fn in_ix_content_store(exe_path: &Path) -> bool {
     let names: Vec<_> = exe_path
         .components()
@@ -258,6 +262,7 @@ fn in_ix_content_store(exe_path: &Path) -> bool {
 }
 
 /// A copy `ix` installed: replacing it would break the digest `ix` checked.
+#[implements("FR-018-AC-10")]
 fn ix_report() -> SelfUpdateReport {
     SelfUpdateReport {
         source: InstallSource::Ix,
@@ -487,6 +492,8 @@ fn run_capture(
     reason = "in a test, a panic IS the failure report; the production lints stand"
 )]
 mod tests {
+    use ix_trace_rs::trace;
+
     use super::*;
 
     // A fixture consumer, standing in for whichever CLI adopts this module.
@@ -674,7 +681,7 @@ mod tests {
         ));
     }
 
-    /// Trace: FR-018-AC-9
+    #[trace("FR-018-AC-9")]
     #[test]
     fn detects_the_ix_content_store() {
         let digest = "a".repeat(64);
@@ -690,7 +697,7 @@ mod tests {
         }
     }
 
-    /// Trace: FR-018-AC-10
+    #[trace("FR-018-AC-10")]
     #[test]
     fn an_ix_install_names_ix_update_and_runs_nothing() {
         for check in [false, true] {
