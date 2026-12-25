@@ -11,7 +11,9 @@
 use std::ffi::OsString;
 use std::fmt;
 
+use ix_trace_rs::implements;
 use thiserror::Error;
+use zeroize::Zeroizing;
 
 const MAX_IDENTIFIER_BYTES: usize = 255;
 
@@ -106,14 +108,23 @@ fn is_identifier_component(bytes: &[u8]) -> bool {
 
 /// A secret value that masks itself in debug output and has no serialization or
 /// display implementation.
+///
+/// Dropping a value overwrites its owned string buffer before releasing it. Each
+/// clone has its own buffer and is cleared when it is dropped. Cleanup requires
+/// the destructor to run, which excludes leaks and aborts. The guarantee covers
+/// the current buffer. Callers remain responsible for copies outside this value,
+/// including borrowed inputs, environment variables, backend copies, and any
+/// copies made from [`Self::expose_secret`].
+#[implements("FR-022-AC-1")]
 #[derive(Clone, PartialEq, Eq)]
-pub struct SecretValue(String);
+pub struct SecretValue(Zeroizing<String>);
 
 impl SecretValue {
     /// Creates a secret from an owned or borrowed UTF-8 string.
+    #[implements("FR-022-AC-2")]
     #[must_use]
     pub fn new(value: impl Into<String>) -> Self {
-        Self(value.into())
+        Self(Zeroizing::new(value.into()))
     }
 
     /// Reveals the value for an explicitly authenticated downstream operation.
@@ -493,4 +504,21 @@ fn validate_environment_name(name: &str) -> Result<(), SecretError> {
         return Err(SecretError::InvalidEnvironment);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use ix_trace_rs::trace;
+    use zeroize::ZeroizeOnDrop;
+
+    use super::SecretValue;
+
+    #[test]
+    #[trace("FR-022-AC-1")]
+    fn secret_storage_has_a_zeroizing_destructor() {
+        fn require_zeroize_on_drop<T: ZeroizeOnDrop>(_: &T) {}
+
+        let secret = SecretValue::new("synthetic secret");
+        require_zeroize_on_drop(&secret.0);
+    }
 }

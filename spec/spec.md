@@ -194,6 +194,7 @@ The artifacts are normative; this table is an index.
 | [FR-019](./functional/FR-019-self-test-run-record-type.md) | `evidence_kit` | Provide the self-test run record type |
 | [FR-020](./functional/FR-020-render-a-tool-evidence-kit.md) | `evidence_kit` | Render a tool evidence kit |
 | [FR-021](./functional/FR-021-check-that-a-seeded-fault-is-noticed.md) | `evidence_kit` | Check that a seeded fault is noticed |
+| [FR-022](./functional/FR-022-secret-value-cleanup.md) | `secrets` | Overwrite owned secret buffers on drop |
 | [NFR-001](./non-functional/NFR-001-canonical-encoding-is-feature-independent.md) | `json` | Canonical encoding holds under dependency feature unification |
 | [NFR-002](./non-functional/NFR-002-provenance-and-licence-headers.md) | crate | Every source file declares its licence and the crate stays unpublished |
 | [NFR-003](./non-functional/NFR-003-dependency-floor.md) | crate | The dependency surface stays minimal and is declared as caret ranges |

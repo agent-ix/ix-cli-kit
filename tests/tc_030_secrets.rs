@@ -21,6 +21,7 @@ use ix_cli_kit::secrets::{
     AppScope, CredentialBackend, DeleteStatus, Presence, SecretError, SecretKey, SecretSource,
     SecretStore, SecretValue,
 };
+use ix_trace_rs::trace;
 
 const SENTINEL: &str = "never-print-this-secret-83f2";
 
@@ -110,6 +111,27 @@ fn key(value: &str) -> SecretKey {
 
 fn secret(value: &str) -> SecretValue {
     SecretValue::new(value)
+}
+
+#[test]
+#[trace("FR-022-AC-2")]
+fn tc_036_secret_value_preserves_its_public_contract_through_drop() {
+    const SYNTHETIC_SECRET: &str = "synthetic credential-ø";
+
+    let original = SecretValue::new(SYNTHETIC_SECRET.to_owned());
+    let borrowed_input = SecretValue::new(SYNTHETIC_SECRET);
+    let cloned = original.clone();
+
+    assert_eq!(original, borrowed_input);
+    assert_eq!(original, cloned);
+    assert_ne!(original, SecretValue::new("different"));
+    assert_eq!(original.expose_secret(), SYNTHETIC_SECRET);
+    assert_eq!(format!("{original:?}"), "SecretValue([REDACTED])");
+
+    drop(original);
+
+    assert_eq!(cloned.expose_secret(), SYNTHETIC_SECRET);
+    assert_eq!(borrowed_input.expose_secret(), SYNTHETIC_SECRET);
 }
 
 /// Trace: FR-014-AC-1, FR-014-AC-2, FR-014-AC-4, NFR-004

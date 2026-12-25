@@ -32,12 +32,13 @@ required-features = ["self-update"]
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.151"
 thiserror = "2.0.20"
+zeroize = { version = "1.8.2", optional = true, default-features = false, features = ["alloc"] }
 # Trace markers only: a proc-macro crate with no dependencies.
 ix-trace-rs = { git = "https://github.com/agent-ix/ix-trace-rs", tag = "v0.1.3", version = "0.1.3", optional = true }
 
 [features]
 default = []
-secrets = ["dep:keyring"]
+secrets = ["dep:ix-trace-rs", "dep:keyring", "dep:zeroize"]
 self-update = []
 evidence-kit = ["dep:ix-trace-rs"]
 
