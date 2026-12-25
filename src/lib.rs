@@ -58,6 +58,8 @@ pub mod config;
 pub mod evidence_kit;
 pub mod exit;
 pub mod json;
+#[cfg(feature = "module-archive")]
+pub mod module_archive;
 #[cfg(feature = "self-update")]
 pub mod self_update;
 pub mod streams;
