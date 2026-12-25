@@ -12,7 +12,8 @@ relationships:
 
 When a consumer enables the default-off `self-update` feature, the crate SHALL
 classify the running executable's install channel and return a report or dispatch
-the matching package manager. The consumer supplies package names, repository
+the matching package manager. A copy that `ix` installed as a module is left to
+`ix`. The consumer supplies package names, repository
 and release URLs, and the spelling of its own update command.
 
 ## Inputs
@@ -31,9 +32,15 @@ and release URLs, and the spelling of its own update command.
 
 ## Behavior
 
-- The crate SHALL classify whole path components: `node_modules` indicates npm,
-  `.cargo` indicates Cargo, and otherwise the source is Unknown. Npm wins if both
-  components occur.
+- The crate SHALL classify whole path components. The consecutive components
+  `module-lifecycle`, `v1`, `content` and 64 lowercase hexadecimal digits are
+  the content store of `ix` and indicate `ix`. Otherwise `node_modules`
+  indicates npm, `.cargo` indicates Cargo, and any other path is Unknown. `ix`
+  wins over the other two, and npm wins over Cargo.
+- For an `ix` source, in check and normal mode, the crate SHALL report that
+  `ix update` upgrades the copy, without starting a program or changing a file.
+  `ix` admits a module by the digest of its files, so a self-replaced copy would
+  no longer pass that check.
 - For an Unknown source, the crate SHALL return manual npm, Cargo and release
   instructions without starting either package manager, including in a normal
   update run.
@@ -73,6 +80,8 @@ and release URLs, and the spelling of its own update command.
 | FR-018-AC-6 | A missing package-manager executable produces a typed spawn error naming the attempted action and program. | Test |
 | FR-018-AC-7 | A Cargo update invokes Cargo once with the configured repository, `--locked` and `--force`. The manual Cargo instruction also contains `--locked`. | Test |
 | FR-018-AC-8 | A Cargo update started in a project directory runs in the directory of the consumer's executable and does not use a `cargo` from a relative `PATH` entry. | Test |
+| FR-018-AC-9 | A path under the `ix` content store is classified as `ix`, also below `.cargo` or `node_modules`; a lookalike path without the whole component sequence is not. | Test |
+| FR-018-AC-10 | For an `ix` source, check and normal mode name `ix update`, return the manual action and start no package manager. | Test |
 
 ## Dependencies
 
