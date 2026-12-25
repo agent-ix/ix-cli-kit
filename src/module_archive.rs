@@ -127,11 +127,7 @@ pub fn write_archive(
 /// The `sha256:` digest of some bytes, as the catalog spells it.
 #[must_use]
 pub fn digest(bytes: &[u8]) -> String {
-    let hex: String = Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
-    format!("sha256:{hex}")
+    format!("sha256:{:x}", Sha256::digest(bytes))
 }
 
 /// The catalog entry that proposes one release.
