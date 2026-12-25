@@ -59,7 +59,8 @@ default-off `self-update` feature.
   non-disclosure, and `branch = "main"` adoption by `ix-projects` and one Rust CLI,
   with the resolved commit recorded in each consumer's `Cargo.lock`.
 - Consumer-configured self-update through npm or Cargo, behind the default-off
-  `self-update` feature.
+  `self-update` feature. A copy that `ix` installed as a module is recognised and
+  left to `ix`.
 - A shared self-test run record type, tool evidence kit renderer and seeded-fault check,
   behind the default-off `evidence-kit` feature.
 
@@ -87,7 +88,9 @@ This specification does **not** govern:
   terminal size, or runs an event loop. That is TUI machinery owned by the consumer.
 - **The module-store on-disk layout.** `~/.ix/filament/modules` and
   `~/.ix/filament/registry.json` are owned by `quoin` (producer) and read by
-  `quire-rs`. This crate names no path.
+  `quire-rs`. This crate chooses no location for a consumer. The one path shape it
+  knows is the content store of `ix`, which `self-update` reads to recognise an
+  `ix` install (FR-018).
 - **Publication.** The crate is `publish = false`; consumers declare its `main`
   branch and record the resolved commit in their own `Cargo.lock`.
 
@@ -195,7 +198,6 @@ The artifacts are normative; this table is an index.
 | [FR-020](./functional/FR-020-render-a-tool-evidence-kit.md) | `evidence_kit` | Render a tool evidence kit |
 | [FR-021](./functional/FR-021-check-that-a-seeded-fault-is-noticed.md) | `evidence_kit` | Check that a seeded fault is noticed |
 | [FR-022](./functional/FR-022-secret-value-cleanup.md) | `secrets` | Overwrite owned secret buffers on drop |
-| [FR-023](./functional/FR-023-module-archive.md) | `module_archive` | Package a released binary as an ix module |
 | [NFR-001](./non-functional/NFR-001-canonical-encoding-is-feature-independent.md) | `json` | Canonical encoding holds under dependency feature unification |
 | [NFR-002](./non-functional/NFR-002-provenance-and-licence-headers.md) | crate | Every source file declares its licence and the crate stays unpublished |
 | [NFR-003](./non-functional/NFR-003-dependency-floor.md) | crate | The dependency surface stays minimal and is declared as caret ranges |

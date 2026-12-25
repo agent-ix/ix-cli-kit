@@ -64,7 +64,7 @@ and release URLs, and the spelling of its own update command.
 
 | ID | Constraint | Type | Validation |
 |----|------------|------|------------|
-| FR-018-CON-1 | `self-update` SHALL be off by default and add no runtime dependency. | Feature boundary | Inspection |
+| FR-018-CON-1 | `self-update` SHALL be off by default and add no runtime dependency; the marker-only `ix-trace-rs` proc macro runs at compile time only. | Feature boundary | Inspection |
 | FR-018-CON-2 | The crate SHALL leave output rendering and CLI argument parsing to the consumer. | Responsibility | Inspection |
 | FR-018-CON-3 | Local and manual CI gates SHALL exercise all features. | Verification | Inspection |
 

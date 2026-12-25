@@ -35,17 +35,11 @@ thiserror = "2.0.20"
 zeroize = { version = "1.8.2", optional = true, default-features = false, features = ["alloc"] }
 # Trace markers only: a proc-macro crate with no dependencies.
 ix-trace-rs = { git = "https://github.com/agent-ix/ix-trace-rs", tag = "v0.1.3", version = "0.1.3", optional = true }
-# The `ix` module contract and archive writing, behind `module-archive`.
-ix-module = { git = "https://github.com/agent-ix/ix-module", rev = "bd0bf8202d2719db278810f4610bef95c3a28b5f", optional = true }
-sha2 = { version = "0.10", optional = true }
-tar = { version = "0.4", optional = true, default-features = false }
-toml = { version = "1", optional = true }
 
 [features]
 default = []
 secrets = ["dep:ix-trace-rs", "dep:keyring", "dep:zeroize"]
 self-update = ["dep:ix-trace-rs"]
-module-archive = ["dep:ix-module", "dep:ix-trace-rs", "dep:sha2", "dep:tar", "dep:toml"]
 evidence-kit = ["dep:ix-trace-rs"]
 
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -58,7 +52,6 @@ keyring = { version = "3.6.3", optional = true, default-features = false, featur
 keyring = { version = "3.6.3", optional = true, default-features = false, features = ["windows-native"] }
 
 [dev-dependencies]
-tempfile = "3"
 ix-trace-rs = { git = "https://github.com/agent-ix/ix-trace-rs", tag = "v0.1.3", version = "0.1.3" }
 
 [[test]]

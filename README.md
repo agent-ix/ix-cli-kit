@@ -19,7 +19,6 @@ The name is deliberate and should not drift back. An earlier working name, `ix-c
 | `config` | the precedence ORDER — flag > env > file > default, and unioned search paths |
 | `secrets` | opt-in app-scoped OS credential storage and secret-source precedence |
 | `evidence_kit` | opt-in (`evidence-kit` feature) self-test run record, tool evidence kit renderer and seeded-fault check |
-| `module_archive` | opt-in (`module-archive` feature) writer of an `ix` module artifact and its catalog entry |
 
 ### `exit` — one taxonomy, adopted verbatim
 

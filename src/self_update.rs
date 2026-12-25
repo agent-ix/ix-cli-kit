@@ -4,18 +4,19 @@
 //! Upgrading a CLI that was installed by somebody else's package manager.
 //!
 //! **This crate owns the ALGORITHM. The consumer owns the LOCATIONS and the
-//! IDENTIFIERS.** Nothing here names a repository, a package, a registry, a
-//! releases page or an install path; every one of those arrives through
-//! [`SelfUpdateConfig`], which a consuming binary declares as a `const`. The
-//! module is therefore adoptable by a second CLI without editing it.
+//! IDENTIFIERS.** Nothing here names a repository, a package, a registry or a
+//! releases page; every one of those arrives through [`SelfUpdateConfig`], which
+//! a consuming binary declares as a `const`. The module is therefore adoptable
+//! by a second CLI without editing it. The one path shape it knows is the content
+//! store of `ix`, which marks a copy that only `ix` may replace.
 //!
 //! # Origin and consumer boundary
 //!
 //! Moved from `quire-cli/src/self_update/mod.rs`, whose own header asked for
 //! exactly this: *"when the IX CLIs are ported to Rust behind a shared CLI kit
-//! crate, this whole file moves there verbatim."* The behaviour is unchanged —
-//! the same three install channels, the same npm flags, the same messages, the
-//! same tests. Two things did change and both are recorded below, because a
+//! crate, this whole file moves there verbatim."* The npm and Cargo behaviour is
+//! unchanged — the same flags and messages; the `ix` source was added here. Two
+//! things did change in the move and both are recorded below, because a
 //! silent behaviour change inside a move is the failure mode this note exists
 //! to prevent:
 //!
@@ -40,13 +41,13 @@
 //!
 //! # The feature gate, and what enabling it actually costs
 //!
-//! This module is behind the **`self-update`** Cargo feature, **default off**,
-//! The feature is off by default. Be precise about what the gate buys:
+//! This module is behind the **`self-update`** Cargo feature, **default off**.
+//! Be precise about what the gate buys:
 //!
-//! - **It pulls in no dependency at all.** Not npm-as-a-crate, not `tar`, not
+//! - **It pulls in no runtime dependency.** Not npm-as-a-crate, not `tar`, not
 //!   an HTTP client. The module is `std`-only: [`std::process::Command`],
-//!   [`std::path`] and [`std::env`]. The default build's dependency graph is
-//!   byte-for-byte what it was.
+//!   [`std::path`] and [`std::env`]. The only addition is the marker-only
+//!   `ix-trace-rs` proc macro, which runs at compile time.
 //! - **It enables spawning npm or Cargo with inherited stdio.** A consumer
 //!   that only needs the other kit modules can leave this capability off.
 //!
