@@ -37,3 +37,8 @@ one writer.
 | FR-023-AC-1 | Two writes of equal inputs give equal bytes and digest, and the archived manifest carries the release version. | Test |
 | FR-023-AC-2 | A manifest whose entrypoint is missing or not executable is refused and no archive is written. | Test |
 | FR-023-AC-3 | The catalog entry holds the per-platform digests, the dependencies unchanged and each command root. | Test |
+
+## Dependencies
+
+- **Upstream**: `ix-module` FR-001 (the manifest contract), `ix-cli` FR-084 (the catalog entry)
+- **Downstream**: each CLI that ships as an `ix` module
