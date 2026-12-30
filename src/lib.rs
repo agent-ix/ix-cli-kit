@@ -60,6 +60,8 @@ pub mod exit;
 pub mod json;
 #[cfg(feature = "self-update")]
 pub mod self_update;
+#[cfg(feature = "selftest")]
+pub mod selftest;
 pub mod streams;
 pub mod version;
 

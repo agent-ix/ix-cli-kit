@@ -198,6 +198,8 @@ The artifacts are normative; this table is an index.
 | [FR-020](./functional/FR-020-render-a-tool-evidence-kit.md) | `evidence_kit` | Render a tool evidence kit |
 | [FR-021](./functional/FR-021-check-that-a-seeded-fault-is-noticed.md) | `evidence_kit` | Check that a seeded fault is noticed |
 | [FR-022](./functional/FR-022-secret-value-cleanup.md) | `secrets` | Overwrite owned secret buffers on drop |
+| [FR-023](./functional/FR-023-run-the-shipped-self-tests.md) | `selftest` | Run the self-tests that a tool ships and write the record and the kit |
+| [FR-024](./functional/FR-024-embed-the-self-test-list.md) | `selftest` | Read and embed a tool's self-test list in its build |
 | [NFR-001](./non-functional/NFR-001-canonical-encoding-is-feature-independent.md) | `json` | Canonical encoding holds under dependency feature unification |
 | [NFR-002](./non-functional/NFR-002-provenance-and-licence-headers.md) | crate | Every source file declares its licence and the crate stays unpublished |
 | [NFR-003](./non-functional/NFR-003-dependency-floor.md) | crate | The dependency surface stays minimal and is declared as caret ranges |
