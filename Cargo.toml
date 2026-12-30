@@ -41,6 +41,7 @@ default = []
 secrets = ["dep:ix-trace-rs", "dep:keyring", "dep:zeroize"]
 self-update = ["dep:ix-trace-rs"]
 evidence-kit = ["dep:ix-trace-rs"]
+selftest = ["evidence-kit"]
 
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "3.6.3", optional = true, default-features = false, features = ["apple-native"] }
@@ -61,6 +62,10 @@ required-features = ["evidence-kit"]
 [[test]]
 name = "tc_061_seeded_fault"
 required-features = ["evidence-kit"]
+
+[[test]]
+name = "tc_070_selftest"
+required-features = ["selftest"]
 
 [lints.rust]
 unsafe_code = "forbid"

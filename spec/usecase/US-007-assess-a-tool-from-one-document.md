@@ -38,4 +38,4 @@ classification and acceptance decision.
 ## Dependencies (Contextual)
 
 Upstream: [StR-001](../stakeholder/StR-001-one-cli-contract-across-rust-tools.md).
-Downstream: FR-019, FR-020 and FR-021.
+Downstream: FR-019 to FR-021, FR-023 and FR-024.
